@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>行李清單檢查表</title>
+<style>
+  :root{
+    --bg:#f4f1ea;
+    --card:#ffffff;
+    --ink:#2c2a26;
+    --muted:#8a857c;
+    --line:#e7e2d8;
+    --accent:#c07a4b;
+    --accent-soft:#f3e5d8;
+    --green:#4f9d69;
+    --red:#c0574b;
+    --shadow:0 1px 3px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.05);
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Segoe UI","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    line-height:1.6;
+    padding:0 0 80px;
+    -webkit-font-smoothing:antialiased;
+  }
+  header{
+    background:linear-gradient(135deg,#c07a4b,#a85f38);
+    color:#fff;
+    padding:26px 20px 22px;
+    box-shadow:var(--shadow);
+    position:sticky;top:0;z-index:50;
+  }
+  .wrap{max-width:760px;margin:0 auto;width:100%;padding:0 16px}
+  header .wrap{padding:0 16px}
+  h1{font-size:1.4rem;font-weight:700;letter-spacing:.5px;display:flex;align-items:center;gap:10px}
+  .sub{font-size:.82rem;opacity:.9;margin-top:2px}
+
+  /* 工具列 */
+  .toolbar{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+    margin:16px auto;
+  }
+  select,input,button,textarea{font-family:inherit;font-size:.9rem}
+  select.trip{
+    flex:1;min-width:150px;padding:9px 12px;border:1px solid var(--line);
+    border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer;
+  }
+  .btn{
+    border:1px solid var(--line);background:var(--card);color:var(--ink);
+    padding:9px 14px;border-radius:10px;cursor:pointer;transition:.15s;
+    display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  }
+  .btn:hover{background:#faf7f1;border-color:#d8d1c4}
+  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn.primary:hover{background:#a85f38}
+  .btn.ghost{background:transparent}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn.undo{background:#fff6ee;border-color:#e8ccb2;color:#a85f38}
+
+  /* 進度 */
+  .progress-box{
+    background:var(--card);border-radius:var(--radius);padding:14px 18px;
+    box-shadow:var(--shadow);margin-bottom:18px;display:flex;align-items:center;gap:14px;
+  }
+  .progress-track{flex:1;height:10px;background:var(--accent-soft);border-radius:999px;overflow:hidden}
+  .progress-fill{height:100%;background:var(--green);width:0;transition:width .3s}
+  .progress-num{font-weight:700;font-size:.95rem;min-width:74px;text-align:right}
+
+  /* 分類 */
+  .category{
+    background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);
+    margin-bottom:16px;overflow:hidden;border:1px solid transparent;
+  }
+  .category.disabled{background:#e4e1db}
+  .category.disabled .cat-head{background:#d8d4cc}
+  .category.disabled .cat-title{text-decoration:line-through;color:#8a857c;text-decoration-thickness:2px}
+  .cat-head{
+    display:flex;align-items:center;gap:8px;padding:13px 16px;
+    background:var(--accent-soft);border-bottom:1px solid var(--line);
+  }
+  .cat-title{font-weight:700;font-size:1.02rem;flex:1;outline:none;border-radius:6px;padding:2px 4px}
+  .cat-title[contenteditable="true"]:focus{background:#fff;box-shadow:0 0 0 2px var(--accent)}
+  .cat-count{font-size:.78rem;color:var(--muted);font-weight:600}
+  .icon-btn{
+    border:none;background:transparent;cursor:pointer;font-size:1rem;
+    width:30px;height:30px;border-radius:8px;color:var(--muted);transition:.15s;
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+  .icon-btn:hover{background:rgba(0,0,0,.06);color:var(--ink)}
+
+  ul.items{list-style:none}
+  li.item{
+    display:flex;align-items:center;gap:10px;padding:10px 16px;
+    border-bottom:1px solid var(--line);transition:.12s;
+  }
+  li.item:last-child{border-bottom:none}
+  li.item.disabled{background:#ecece8}
+  li.item.disabled .item-name{text-decoration:line-through;color:var(--muted);text-decoration-thickness:2px}
+  li.item.checked .item-name{text-decoration:line-through;color:var(--muted)}
+  .chk{
+    width:20px;height:20px;border:2px solid var(--accent);border-radius:6px;
+    cursor:pointer;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;
+    color:#fff;font-size:.7rem;transition:.15s;background:#fff;
+  }
+  .chk.on{background:var(--green);border-color:var(--green)}
+  .item-name{flex:1;outline:none;border-radius:6px;padding:2px 4px}
+  .item-name[contenteditable="true"]:focus{background:#fbf6f0;box-shadow:0 0 0 2px var(--accent)}
+  li.item.disabled .chk{visibility:hidden}
+
+  /* 拖拉 */
+  .drag-handle{
+    cursor:grab;color:#c3bcae;font-size:1rem;line-height:1;padding:0 2px;user-select:none;
+    flex-shrink:0;touch-action:none;
+  }
+  .drag-handle:active{cursor:grabbing}
+  .cat-head .drag-handle{font-size:1.1rem}
+  .dragging{opacity:.4}
+  .drop-before{box-shadow:inset 0 3px 0 0 var(--accent)}
+  .drop-after{box-shadow:inset 0 -3px 0 0 var(--accent)}
+
+  .add-item-row{padding:8px 16px 12px}
+  .add-item-row input{
+    width:100%;padding:8px 12px;border:1px dashed var(--line);border-radius:9px;
+    background:transparent;outline:none;
+  }
+  .add-item-row input:focus{border-color:var(--accent);background:#fff}
+
+  .add-cat{
+    width:100%;padding:14px;border:2px dashed var(--line);border-radius:var(--radius);
+    background:transparent;color:var(--muted);cursor:pointer;font-size:.95rem;transition:.15s;
+  }
+  .add-cat:hover{border-color:var(--accent);color:var(--accent);background:#fff}
+
+  .empty{text-align:center;color:var(--muted);padding:40px 20px;font-size:.9rem}
+
+  /* 底部固定列 */
+  .footbar{
+    position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.95);
+    backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:10px 16px;z-index:40;
+  }
+  .footbar .wrap{display:flex;gap:10px;align-items:center;justify-content:space-between}
+  .save-status{font-size:.78rem;color:var(--muted)}
+  .footbar-btns{display:flex;gap:8px}
+
+  .toggle-disabled{font-size:.78rem;color:var(--muted);cursor:pointer;user-select:none;display:flex;align-items:center;gap:6px}
+
+  @media(max-width:520px){
+    h1{font-size:1.2rem}
+    .btn{padding:8px 11px;font-size:.85rem}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>🧳 行李清單檢查表</h1>
+    <div class="sub">列出這次出國要帶的東西 · 可增減 · 可停用 · 一鍵復原 · 自動存檔</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- 清單切換工具列 -->
+  <div class="toolbar">
+    <select class="trip" id="tripSelect" title="切換清單"></select>
+    <button class="btn" id="newTripBtn">➕ 新清單</button>
+    <button class="btn" id="renameTripBtn">✏️ 改名</button>
+    <button class="btn" id="dupTripBtn">📋 複製</button>
+    <button class="btn ghost" id="delTripBtn">🗑️ 刪清單</button>
+    <button class="btn" id="backupBtn">💾 備份／還原</button>
+  </div>
+
+  <!-- 備份／還原面板 -->
+  <div id="backupPanel" style="display:none;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;margin-bottom:18px">
+    <div style="font-weight:700;margin-bottom:8px">💾 備份／還原</div>
+    <div style="font-size:.82rem;color:var(--muted);margin-bottom:10px">
+      按「匯出」會把目前所有清單變成一段文字。你可以複製起來貼給我設成預設，或存成檔案當備份；
+      把文字貼回下框再按「匯入」即可還原到任何裝置。
+    </div>
+    <textarea id="backupText" spellcheck="false" placeholder="這裡會顯示匯出的資料，或把備份文字貼進來後按匯入"
+      style="width:100%;height:120px;border:1px solid var(--line);border-radius:10px;padding:10px;font-family:monospace;font-size:.78rem;outline:none;resize:vertical"></textarea>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+      <button class="btn primary" id="exportBtn">⬆️ 匯出目前清單</button>
+      <button class="btn" id="copyBtn">📋 複製文字</button>
+      <button class="btn" id="downloadBtn">📥 下載成檔案</button>
+      <button class="btn" id="importBtn">⬇️ 匯入（覆蓋現有）</button>
+    </div>
+  </div>
+
+  <!-- 進度 -->
+  <div class="progress-box">
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-num" id="progressNum">0 / 0</div>
+  </div>
+
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <span class="toggle-disabled">💡 拖曳左側 ⠿ 可移動標題或項目；🚫 停用會顯示刪除線</span>
+    <button class="btn ghost" id="resetChecksBtn" style="font-size:.82rem;padding:6px 10px">↺ 清除所有勾選</button>
+  </div>
+
+  <!-- 分類容器 -->
+  <div id="categories"></div>
+
+  <button class="add-cat" id="addCatBtn">＋ 新增標題（分類）</button>
+</div>
+
+<!-- 底部固定列：復原 -->
+<div class="footbar">
+  <div class="wrap">
+    <span class="save-status" id="saveStatus">已自動儲存</span>
+    <div class="footbar-btns">
+      <button class="btn undo" id="undoBtn" disabled>↩️ 復原</button>
+      <button class="btn" id="redoBtn" disabled>↪️ 重做</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const STORAGE_KEY = "luggageChecklistData_v1";
+  const $ = s => document.querySelector(s);
+
+  // ---------- 資料模型 ----------
+  // data = { trips:[{id,name,categories:[{id,title,disabled,items:[{id,name,checked,disabled}]}]}], currentId }
+  let data;
+  let undoStack = [];
+  let redoStack = [];
+
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+  // 預設清單（由使用者自訂匯出的內容寫入）
+  const DEFAULT_JSON = `{
+  "trips": [
+    {
+      "id": "default_trip",
+      "name": "我的行李清單",
+      "categories": [
+        { "id": "c_docs", "title": "證件與金錢", "disabled": false, "items": [
+          { "name": "護照" }, { "name": "台胞證" }, { "name": "錢包" }, { "name": "卡包" }, { "name": "外幣" }
+        ]},
+        { "id": "c_elec", "title": "電子產品", "disabled": false, "items": [
+          { "name": "充電線_手機" }, { "name": "充電線_手錶" }, { "name": "充電線_耳機" }, { "name": "行動電源" },
+          { "name": "手錶" }, { "name": "耳機" }, { "name": "轉接插頭" }
+        ]},
+        { "id": "c_cloth", "title": "衣物", "disabled": false, "items": [
+          { "name": "睡衣睡褲" }, { "name": "內衣" }, { "name": "內褲" }, { "name": "襪子" },
+          { "name": "上衣" }, { "name": "褲子" }, { "name": "外套" }
+        ]},
+        { "id": "c_wash", "title": "盥洗與保養", "disabled": false, "items": [
+          { "name": "牙刷牙膏" }, { "name": "洗面乳" }, { "name": "梳子" }, { "name": "洗澡鯊魚夾" },
+          { "name": "浴室拖鞋" }, { "name": "浴巾" }
+        ]},
+        { "id": "c_carry", "title": "隨身物品", "disabled": false, "items": [
+          { "name": "雨傘" }, { "name": "水壺" }, { "name": "藥袋" }, { "name": "牙線棒" },
+          { "name": "隨身衛生紙" }, { "name": "補充衛生紙" }, { "name": "護墊" }, { "name": "衛生棉" },
+          { "name": "去漬筆" }, { "name": "指甲剪 (放行李箱)" }
+        ]},
+        { "id": "c_acc", "title": "飾品", "disabled": false, "items": [
+          { "name": "髮圈" }, { "name": "髮夾" }, { "name": "戒指" }, { "name": "手鍊" }, { "name": "耳環" }
+        ]},
+        { "id": "c_makeup", "title": "化妝", "disabled": false, "items": [
+          { "name": "保養品" }, { "name": "口紅" }, { "name": "香水" }, { "name": "防曬乳" }
+        ]},
+        { "id": "c_todo", "title": "待辦事項", "disabled": false, "items": [
+          { "name": "預先登機" }, { "name": "購買VPN" }, { "name": "提前充行動電源" }
+        ]}
+      ]
+    }
+  ],
+  "currentId": "default_trip"
+}`;
+
+  function defaultData(){
+    const d = JSON.parse(DEFAULT_JSON);
+    // 補齊每個項目的欄位並給新 id，避免多份清單 id 重複
+    d.trips.forEach(t=>{
+      t.id = uid();
+      t.categories.forEach(c=>{
+        c.id = uid();
+        if(typeof c.disabled !== "boolean") c.disabled = false;
+        c.items = c.items.map(i=> ({ id:uid(), name:i.name, checked:!!i.checked, disabled:!!i.disabled }));
+      });
+    });
+    d.currentId = d.trips[0].id;
+    return d;
+  }
+  function it(name){ return { id:uid(), name, checked:false, disabled:false }; }
+
+  function load(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){ const d = JSON.parse(raw); if(d && d.trips && d.trips.length) return d; }
+    }catch(e){}
+    return defaultData();
+  }
+
+  function save(showFlash){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      if(showFlash){
+        const st = $("#saveStatus");
+        st.textContent = "已儲存 ✓";
+        clearTimeout(st._t);
+        st._t = setTimeout(()=> st.textContent = "已自動儲存", 1500);
+      }
+    }catch(e){
+      $("#saveStatus").textContent = "⚠️ 儲存失敗（空間不足？）";
+    }
+  }
+
+  // 每次「有意義的變更」前先記錄快照，供復原
+  function snapshot(){
+    undoStack.push(JSON.stringify(data));
+    if(undoStack.length > 60) undoStack.shift();
+    redoStack = [];
+    refreshUndoButtons();
+  }
+  function refreshUndoButtons(){
+    $("#undoBtn").disabled = undoStack.length === 0;
+    $("#redoBtn").disabled = redoStack.length === 0;
+  }
+  function undo(){
+    if(!undoStack.length) return;
+    redoStack.push(JSON.stringify(data));
+    data = JSON.parse(undoStack.pop());
+    fixCurrent(); save(true); render(); refreshUndoButtons();
+    flashStatus("已復原");
+  }
+  function redo(){
+    if(!redoStack.length) return;
+    undoStack.push(JSON.stringify(data));
+    data = JSON.parse(redoStack.pop());
+    fixCurrent(); save(true); render(); refreshUndoButtons();
+    flashStatus("已重做");
+  }
+  function flashStatus(t){
+    const st = $("#saveStatus"); st.textContent = t;
+    clearTimeout(st._t); st._t = setTimeout(()=> st.textContent="已自動儲存",1500);
+  }
+
+  function currentTrip(){ return data.trips.find(t=>t.id===data.currentId) || data.trips[0]; }
+  function fixCurrent(){ if(!data.trips.find(t=>t.id===data.currentId)) data.currentId = data.trips[0].id; }
+
+  // ---------- 渲染 ----------
+  function render(){
+    renderTripSelect();
+    renderCategories();
+    renderProgress();
+  }
+
+  function renderTripSelect(){
+    const sel = $("#tripSelect");
+    sel.innerHTML = "";
+    data.trips.forEach(t=>{
+      const o = document.createElement("option");
+      o.value = t.id; o.textContent = t.name;
+      if(t.id === data.currentId) o.selected = true;
+      sel.appendChild(o);
+    });
+  }
+
+  // 拖拉狀態
+  let dragCtx = null; // {type:'cat', catId} 或 {type:'item', catId, itemId}
+  function clearDropMarkers(){
+    document.querySelectorAll(".drop-before,.drop-after")
+      .forEach(el=>el.classList.remove("drop-before","drop-after"));
+  }
+  function moveCategory(draggedId, targetId, before){
+    if(draggedId===targetId) return;
+    const cats = currentTrip().categories;
+    const from = cats.findIndex(c=>c.id===draggedId);
+    if(from<0) return;
+    const [moved] = cats.splice(from,1);
+    let to = cats.findIndex(c=>c.id===targetId);
+    if(to<0){ cats.push(moved); return; }
+    if(!before) to++;
+    cats.splice(to,0,moved);
+  }
+  function moveItem(fromCatId, itemId, toCatId, targetItemId, before){
+    const cats = currentTrip().categories;
+    const fromCat = cats.find(c=>c.id===fromCatId);
+    const toCat = cats.find(c=>c.id===toCatId);
+    if(!fromCat || !toCat) return;
+    const fi = fromCat.items.findIndex(i=>i.id===itemId);
+    if(fi<0) return;
+    const [moved] = fromCat.items.splice(fi,1);
+    let ti;
+    if(targetItemId){
+      ti = toCat.items.findIndex(i=>i.id===targetItemId);
+      if(ti<0) ti = toCat.items.length;
+      else if(!before) ti++;
+    }else{
+      ti = toCat.items.length; // 拖到分類空白處 → 放最後
+    }
+    toCat.items.splice(ti,0,moved);
+  }
+
+  function renderCategories(){
+    const box = $("#categories");
+    box.innerHTML = "";
+    const trip = currentTrip();
+
+    if(!trip.categories.length){
+      box.innerHTML = '<div class="empty">還沒有任何分類，點下方「新增標題」開始建立清單 👇</div>';
+      return;
+    }
+
+    trip.categories.forEach(cat=>{
+      const catEl = document.createElement("div");
+      catEl.className = "category" + (cat.disabled ? " disabled" : "");
+
+      // 標題列
+      const head = document.createElement("div");
+      head.className = "cat-head";
+      const activeCount = cat.items.filter(i=>!i.disabled).length;
+      const checkedCount = cat.items.filter(i=>!i.disabled && i.checked).length;
+      head.innerHTML =
+        `<span class="drag-handle cat-drag" title="拖拉調整分類順序">⠿</span>
+         <span class="cat-title" contenteditable="true" spellcheck="false"></span>
+         <span class="cat-count">${checkedCount}/${activeCount}</span>
+         <button class="icon-btn" title="${cat.disabled?'啟用':'停用'}分類">${cat.disabled?'👁️':'🚫'}</button>
+         <button class="icon-btn del" title="刪除分類">🗑️</button>`;
+      head.querySelector(".cat-title").textContent = cat.title;
+
+      // 標題編輯
+      const titleEl = head.querySelector(".cat-title");
+      titleEl.addEventListener("focus", ()=> titleEl._before = titleEl.textContent);
+      titleEl.addEventListener("blur", ()=>{
+        const v = titleEl.textContent.trim();
+        if(v !== (titleEl._before||"").trim()){
+          snapshot(); cat.title = v || "（未命名）"; titleEl.textContent = cat.title; save(true);
+        }
+      });
+      titleEl.addEventListener("keydown", e=>{ if(e.key==="Enter"){e.preventDefault(); titleEl.blur();} });
+
+      // 停用 / 啟用分類（停用時自動移到最底下）
+      head.querySelectorAll(".icon-btn")[0].addEventListener("click", ()=>{
+        snapshot();
+        cat.disabled = !cat.disabled;
+        if(cat.disabled){
+          const arr = trip.categories;
+          const idx = arr.findIndex(c=>c.id===cat.id);
+          if(idx>-1){ arr.splice(idx,1); arr.push(cat); }
+        }
+        save(true); render();
+      });
+      // 刪除分類
+      head.querySelector(".del").addEventListener("click", ()=>{
+        if(confirm(`確定刪除分類「${cat.title}」？（可用復原還原）`)){
+          snapshot();
+          trip.categories = trip.categories.filter(c=>c.id!==cat.id);
+          save(true); render();
+        }
+      });
+
+      // 分類拖拉：由把手啟用 draggable
+      const catHandle = head.querySelector(".cat-drag");
+      catHandle.addEventListener("mousedown", ()=> catEl.setAttribute("draggable","true"));
+      catHandle.addEventListener("mouseup", ()=> catEl.removeAttribute("draggable"));
+      catEl.addEventListener("dragstart", e=>{
+        if(catEl.getAttribute("draggable")!=="true"){ e.preventDefault(); return; }
+        dragCtx = {type:"cat", catId:cat.id};
+        catEl.classList.add("dragging");
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain","");
+      });
+      catEl.addEventListener("dragend", ()=>{
+        catEl.removeAttribute("draggable");
+        catEl.classList.remove("dragging");
+        clearDropMarkers(); dragCtx = null;
+      });
+      catEl.appendChild(head);
+
+      // 項目
+      const ul = document.createElement("ul");
+      ul.className = "items";
+      cat.items.forEach(item=>{
+        const effDisabled = cat.disabled || item.disabled; // 分類停用時，項目也視為停用
+        const li = document.createElement("li");
+        li.className = "item" + (item.checked?" checked":"") + (effDisabled?" disabled":"");
+        li.innerHTML =
+          `<span class="drag-handle item-drag" title="拖拉調整順序">⠿</span>
+           <span class="chk ${item.checked?'on':''}">${item.checked?'✔':''}</span>
+           <span class="item-name" contenteditable="true" spellcheck="false"></span>
+           <button class="icon-btn" title="${item.disabled?'啟用':'停用'}項目">${item.disabled?'👁️':'🚫'}</button>
+           <button class="icon-btn del" title="刪除項目">✕</button>`;
+        li.querySelector(".item-name").textContent = item.name;
+
+        // 勾選（項目或所屬分類被停用時不可勾選）
+        li.querySelector(".chk").addEventListener("click", ()=>{
+          if(effDisabled) return;
+          snapshot(); item.checked = !item.checked; save(false); render();
+        });
+        // 編輯名稱
+        const nameEl = li.querySelector(".item-name");
+        nameEl.addEventListener("focus", ()=> nameEl._before = nameEl.textContent);
+        nameEl.addEventListener("blur", ()=>{
+          const v = nameEl.textContent.trim();
+          if(v !== (nameEl._before||"").trim()){
+            snapshot(); item.name = v || "（未命名）"; nameEl.textContent = item.name; save(true);
+          }
+        });
+        nameEl.addEventListener("keydown", e=>{ if(e.key==="Enter"){e.preventDefault(); nameEl.blur();} });
+        // 停用 / 啟用項目
+        li.querySelectorAll(".icon-btn")[0].addEventListener("click", ()=>{
+          snapshot(); item.disabled = !item.disabled; if(item.disabled) item.checked=false; save(true); render();
+        });
+        // 刪除項目
+        li.querySelector(".del").addEventListener("click", ()=>{
+          snapshot(); cat.items = cat.items.filter(i=>i.id!==item.id); save(true); render();
+        });
+
+        // 項目拖拉
+        const itemHandle = li.querySelector(".item-drag");
+        itemHandle.addEventListener("mousedown", ()=> li.setAttribute("draggable","true"));
+        itemHandle.addEventListener("mouseup", ()=> li.removeAttribute("draggable"));
+        li.addEventListener("dragstart", e=>{
+          if(li.getAttribute("draggable")!=="true"){ e.preventDefault(); return; }
+          e.stopPropagation();
+          dragCtx = {type:"item", catId:cat.id, itemId:item.id};
+          li.classList.add("dragging");
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain","");
+        });
+        li.addEventListener("dragend", e=>{
+          e.stopPropagation();
+          li.removeAttribute("draggable");
+          li.classList.remove("dragging");
+          clearDropMarkers(); dragCtx = null;
+        });
+        li.addEventListener("dragover", e=>{
+          if(!dragCtx || dragCtx.type!=="item") return;
+          e.preventDefault(); e.stopPropagation();
+          const r = li.getBoundingClientRect();
+          const before = e.clientY < r.top + r.height/2;
+          clearDropMarkers();
+          li.classList.add(before ? "drop-before" : "drop-after");
+        });
+        li.addEventListener("drop", e=>{
+          if(!dragCtx || dragCtx.type!=="item") return;
+          e.preventDefault(); e.stopPropagation();
+          const r = li.getBoundingClientRect();
+          const before = e.clientY < r.top + r.height/2;
+          snapshot();
+          moveItem(dragCtx.catId, dragCtx.itemId, cat.id, item.id, before);
+          save(true); clearDropMarkers(); render();
+        });
+
+        ul.appendChild(li);
+      });
+      catEl.appendChild(ul);
+
+      // 分類層級的拖放：分類重排，或把項目拖到此分類空白處
+      catEl.addEventListener("dragover", e=>{
+        if(!dragCtx) return;
+        if(dragCtx.type==="cat"){
+          e.preventDefault();
+          const r = catEl.getBoundingClientRect();
+          const before = e.clientY < r.top + r.height/2;
+          clearDropMarkers();
+          catEl.classList.add(before ? "drop-before" : "drop-after");
+        }else if(dragCtx.type==="item"){
+          e.preventDefault(); // 允許放到分類（項目會加到最後）
+        }
+      });
+      catEl.addEventListener("drop", e=>{
+        if(!dragCtx) return;
+        e.preventDefault();
+        if(dragCtx.type==="cat"){
+          const r = catEl.getBoundingClientRect();
+          const before = e.clientY < r.top + r.height/2;
+          snapshot();
+          moveCategory(dragCtx.catId, cat.id, before);
+          save(true); clearDropMarkers(); render();
+        }else if(dragCtx.type==="item"){
+          snapshot();
+          moveItem(dragCtx.catId, dragCtx.itemId, cat.id, null, false);
+          save(true); clearDropMarkers(); render();
+        }
+      });
+
+      // 新增項目輸入框
+      const addRow = document.createElement("div");
+      addRow.className = "add-item-row";
+      addRow.innerHTML = `<input type="text" placeholder="＋ 新增項目後按 Enter">`;
+      const inp = addRow.querySelector("input");
+      inp.addEventListener("keydown", e=>{
+        if(e.key==="Enter"){
+          const v = inp.value.trim();
+          if(v){ snapshot(); cat.items.push(it(v)); save(true); render(); }
+        }
+      });
+      catEl.appendChild(addRow);
+
+      box.appendChild(catEl);
+    });
+  }
+
+  function renderProgress(){
+    const trip = currentTrip();
+    let total=0, done=0;
+    trip.categories.forEach(c=>{
+      if(c.disabled) return;
+      c.items.forEach(i=>{ if(i.disabled) return; total++; if(i.checked) done++; });
+    });
+    const pct = total? Math.round(done/total*100):0;
+    $("#progressFill").style.width = pct + "%";
+    $("#progressNum").textContent = `${done} / ${total}`;
+  }
+
+  // ---------- 工具列動作 ----------
+  $("#tripSelect").addEventListener("change", e=>{
+    data.currentId = e.target.value; save(false);
+    undoStack=[]; redoStack=[]; refreshUndoButtons();
+    render();
+  });
+
+  $("#newTripBtn").addEventListener("click", ()=>{
+    const name = prompt("新清單名稱：", "新清單");
+    if(name===null) return;
+    snapshot();
+    const t = { id:uid(), name:name.trim()||"新清單", categories:[] };
+    data.trips.push(t); data.currentId = t.id; save(true); render();
+  });
+
+  $("#renameTripBtn").addEventListener("click", ()=>{
+    const t = currentTrip();
+    const name = prompt("清單改名：", t.name);
+    if(name===null) return;
+    snapshot(); t.name = name.trim()||t.name; save(true); render();
+  });
+
+  $("#dupTripBtn").addEventListener("click", ()=>{
+    const t = currentTrip();
+    snapshot();
+    const copy = JSON.parse(JSON.stringify(t));
+    copy.id = uid(); copy.name = t.name + "（複製）";
+    // 複製時清除勾選，並給新 id
+    copy.categories.forEach(c=>{ c.id=uid(); c.items.forEach(i=>{ i.id=uid(); i.checked=false; }); });
+    data.trips.push(copy); data.currentId = copy.id; save(true); render();
+    flashStatus("已複製清單");
+  });
+
+  $("#delTripBtn").addEventListener("click", ()=>{
+    if(data.trips.length<=1){ alert("至少要保留一份清單。"); return; }
+    const t = currentTrip();
+    if(confirm(`確定刪除整份清單「${t.name}」？（可用復原還原）`)){
+      snapshot();
+      data.trips = data.trips.filter(x=>x.id!==t.id);
+      data.currentId = data.trips[0].id; save(true); render();
+    }
+  });
+
+  $("#addCatBtn").addEventListener("click", ()=>{
+    snapshot();
+    currentTrip().categories.push({ id:uid(), title:"新分類", disabled:false, items:[] });
+    save(true); render();
+    // 聚焦新分類標題
+    setTimeout(()=>{
+      const titles = document.querySelectorAll(".cat-title");
+      const last = titles[titles.length-1];
+      if(last){ last.focus(); document.getSelection().selectAllChildren(last); }
+    },0);
+  });
+
+  $("#resetChecksBtn").addEventListener("click", ()=>{
+    if(confirm("清除這份清單所有勾選？（可用復原還原）")){
+      snapshot();
+      currentTrip().categories.forEach(c=>c.items.forEach(i=>i.checked=false));
+      save(true); render();
+    }
+  });
+
+  $("#undoBtn").addEventListener("click", undo);
+  $("#redoBtn").addEventListener("click", redo);
+
+  // ---------- 備份 / 還原 ----------
+  $("#backupBtn").addEventListener("click", ()=>{
+    const p = $("#backupPanel");
+    p.style.display = p.style.display==="none" ? "block" : "none";
+  });
+  $("#exportBtn").addEventListener("click", ()=>{
+    $("#backupText").value = JSON.stringify(data, null, 2);
+    flashStatus("已匯出，可複製或下載");
+  });
+  $("#copyBtn").addEventListener("click", ()=>{
+    const ta = $("#backupText");
+    if(!ta.value.trim()) ta.value = JSON.stringify(data, null, 2);
+    ta.select();
+    navigator.clipboard.writeText(ta.value).then(
+      ()=>flashStatus("已複製到剪貼簿 ✓"),
+      ()=>{ document.execCommand("copy"); flashStatus("已複製 ✓"); }
+    );
+  });
+  $("#downloadBtn").addEventListener("click", ()=>{
+    const content = $("#backupText").value.trim() || JSON.stringify(data, null, 2);
+    const blob = new Blob([content], {type:"application/json"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    const d = new Date();
+    const stamp = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    a.download = "行李清單備份_"+stamp+".json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    flashStatus("已下載備份檔");
+  });
+  $("#importBtn").addEventListener("click", ()=>{
+    const txt = $("#backupText").value.trim();
+    if(!txt){ alert("請先把備份文字貼到框裡再匯入。"); return; }
+    let parsed;
+    try{ parsed = JSON.parse(txt); }catch(e){ alert("格式錯誤，這段文字不是有效的備份資料。"); return; }
+    if(!parsed || !Array.isArray(parsed.trips) || !parsed.trips.length){
+      alert("內容不完整，找不到清單資料（trips）。"); return;
+    }
+    if(!confirm("匯入會【覆蓋】目前所有清單，確定嗎？（可用復原還原）")) return;
+    snapshot();
+    data = parsed;
+    fixCurrent();
+    save(true); render();
+    $("#backupPanel").style.display = "none";
+    flashStatus("已匯入 ✓");
+  });
+
+  // 鍵盤：Ctrl+Z 復原 / Ctrl+Y 重做
+  document.addEventListener("keydown", e=>{
+    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="z" && !e.shiftKey){
+      if(document.activeElement && document.activeElement.isContentEditable) return;
+      e.preventDefault(); undo();
+    }
+    if((e.ctrlKey||e.metaKey) && (e.key.toLowerCase()==="y" || (e.shiftKey && e.key.toLowerCase()==="z"))){
+      if(document.activeElement && document.activeElement.isContentEditable) return;
+      e.preventDefault(); redo();
+    }
+  });
+
+  // ---------- 啟動 ----------
+  data = load();
+  fixCurrent();
+  render();
+  refreshUndoButtons();
+})();
+</script>
+</body>
+</html>

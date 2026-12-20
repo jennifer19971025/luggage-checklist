@@ -905,14 +905,27 @@
   // 要求瀏覽器把資料標記為「持久」，降低被系統自動清除的機會（不支援的瀏覽器會略過）
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
 
-  // 離開 / 重整 / 切到背景前：先讓正在編輯的文字送出（觸發 blur 存檔），再存一次
+  // 離開 / 重整 / 切到背景前：讓正在編輯的文字送出（blur 會在文字有變更時才存檔）
+  // 注意：這裡不能無條件存檔，否則舊分頁／舊畫面會用過時資料蓋掉別處剛改的內容
   function flushNow(){
     const a = document.activeElement;
     if(a && a.isContentEditable) a.blur();
-    save(false);
   }
   document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden") flushNow(); });
   window.addEventListener("pagehide", flushNow);
+
+  // 多分頁同步：另一個分頁改了資料，這個分頁自動更新（正在輸入文字時先不更新，避免打斷）
+  window.addEventListener("storage", e=>{
+    if(e.key!==STORAGE_KEY || !e.newValue || tDrag) return;
+    const a = document.activeElement;
+    if(a && (a.isContentEditable || a.tagName==="INPUT" || a.tagName==="TEXTAREA")) return;
+    try{
+      const d = JSON.parse(e.newValue);
+      if(d && d.trips && d.trips.length){
+        data = d; fixCurrent(); undoStack=[]; redoStack=[]; refreshUndoButtons(); render();
+      }
+    }catch(_){}
+  });
 })();
 </script>
 </body>

@@ -447,24 +447,34 @@
   // ---------- 觸控（手機／平板）拖拉：Pointer Events ----------
   // 滑鼠仍走上面的 HTML5 drag；觸控與手寫筆因瀏覽器不支援 HTML5 drag，改用這裡
   let tDrag = null; // {type, catId, itemId, el, pid, y, raf, target}
+  // 找出「離手指最近」的分類（手指落在分類之間的空隙、或清單上下方時也要有目標）
+  function nearestCategory(y, excludeId){
+    let best=null, bestD=Infinity;
+    document.querySelectorAll("#categories .category").forEach(c=>{
+      if(c.dataset.catId===excludeId) return;
+      const r = c.getBoundingClientRect();
+      const d = y<r.top ? r.top-y : (y>r.bottom ? y-r.bottom : 0);
+      if(d<bestD){ bestD=d; best={el:c, rect:r}; }
+    });
+    return best;
+  }
   function touchResolve(x, y){
     const under = document.elementFromPoint(x, y);
-    if(!under) return null;
     if(tDrag.type==="item"){
-      const li = under.closest("li.item");
+      const li = under && under.closest("li.item");
       if(li && li.dataset.itemId !== tDrag.itemId){
         const r = li.getBoundingClientRect();
         return {el:li, before: y < r.top + r.height/2, catId:li.dataset.catId, itemId:li.dataset.itemId};
       }
-      if(li) return null;
-      const c = under.closest(".category");
+      if(li) return null; // 手指在被拖的那一項上：視為沒移動
+      const c = (under && under.closest(".category")) || (nearestCategory(y, null)||{}).el;
       if(c) return {el:c, mark:false, catId:c.dataset.catId, itemId:null, before:false};
     }else{
-      const c = under.closest(".category");
-      if(c && c.dataset.catId !== tDrag.catId){
-        const r = c.getBoundingClientRect();
-        return {el:c, before: y < r.top + r.height/2, catId:c.dataset.catId};
-      }
+      // 分類：手指在哪個分類內就用哪個；在空隙／上下方就用最近的分類
+      let c = under && under.closest(".category");
+      if(c && c.dataset.catId===tDrag.catId) c = null;
+      const n = c ? {el:c, rect:c.getBoundingClientRect()} : nearestCategory(y, tDrag.catId);
+      if(n) return {el:n.el, before: y < n.rect.top + n.rect.height/2, catId:n.el.dataset.catId};
     }
     return null;
   }

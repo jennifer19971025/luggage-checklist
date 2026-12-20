@@ -119,6 +119,9 @@
   .drag-handle:active{cursor:grabbing}
   .cat-head .drag-handle{font-size:1.1rem}
   .dragging{opacity:.4}
+  /* 拖分類時：全部收合成只剩標題列，方便在手機小螢幕上交換位置 */
+  #categories.cat-dragging .items,
+  #categories.cat-dragging .add-item-row{display:none}
   @media (pointer:coarse){
     .drag-handle{font-size:1.4rem;padding:6px 8px;margin:-6px -2px}
     .cat-head .drag-handle{font-size:1.5rem}
@@ -449,6 +452,7 @@
     const d = tDrag; tDrag = null;
     cancelAnimationFrame(d.raf);
     d.el.classList.remove("dragging");
+    $("#categories").classList.remove("cat-dragging");
     clearDropMarkers();
     document.removeEventListener("pointermove", onTouchMove);
     document.removeEventListener("pointerup", onTouchUp);
@@ -483,6 +487,13 @@
       el, pid:e.pointerId, x:e.clientX, y:e.clientY, target:null
     };
     el.classList.add("dragging");
+    if(!isItem){
+      const box = $("#categories");
+      box.classList.add("cat-dragging");
+      // 收合後版面變矮，捲動讓被拖的標題仍在手指下方
+      const hr = el.getBoundingClientRect();
+      window.scrollBy(0, hr.top - e.clientY + hr.height/2);
+    }
     document.addEventListener("pointermove", onTouchMove, {passive:false});
     document.addEventListener("pointerup", onTouchUp);
     document.addEventListener("pointercancel", onTouchCancel);

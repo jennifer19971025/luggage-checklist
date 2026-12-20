@@ -494,6 +494,16 @@
       else moveItem(d.catId, d.itemId, d.target.catId, d.target.itemId, d.target.before);
       save(true); render();
     }
+    // 分類拖拉：收合→展開後頁面高度改變，把剛移動的分類捲回手指放開的位置，
+    // 讓使用者馬上看到結果（取消時則回到拖之前的位置）
+    if(d.type==="cat"){
+      const head = document.querySelector('.category[data-cat-id="'+d.catId+'"] .cat-head');
+      if(head){
+        const hr = head.getBoundingClientRect();
+        const wantTop = (commit && d.target) ? d.y - hr.height/2 : d.headTop;
+        window.scrollBy(0, hr.top - wantTop);
+      }
+    }
   }
   function onTouchMove(e){
     if(!tDrag || e.pointerId!==tDrag.pid) return;
@@ -519,6 +529,7 @@
     };
     el.classList.add("dragging");
     if(!isItem){
+      tDrag.headTop = el.querySelector(".cat-head").getBoundingClientRect().top; // 收合前的位置
       const box = $("#categories");
       box.classList.add("cat-dragging");
       // 收合後版面變矮，捲動讓被拖的標題仍在手指下方

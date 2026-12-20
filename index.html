@@ -119,6 +119,10 @@
   .drag-handle:active{cursor:grabbing}
   .cat-head .drag-handle{font-size:1.1rem}
   .dragging{opacity:.4}
+  @media (pointer:coarse){
+    .drag-handle{font-size:1.4rem;padding:6px 8px;margin:-6px -2px}
+    .cat-head .drag-handle{font-size:1.5rem}
+  }
   .drop-before{box-shadow:inset 0 3px 0 0 var(--accent)}
   .drop-after{box-shadow:inset 0 -3px 0 0 var(--accent)}
 
@@ -197,7 +201,7 @@
   </div>
 
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-    <span class="toggle-disabled">💡 拖曳左側 ⠿ 可移動標題或項目；🚫 停用會顯示刪除線</span>
+    <span class="toggle-disabled">💡 按住左側 ⠿ 拖動可移動標題或項目（手機也可以）；🚫 停用會顯示刪除線</span>
     <button class="btn ghost" id="resetChecksBtn" style="font-size:.82rem;padding:6px 10px">↺ 清除所有勾選</button>
   </div>
 
@@ -399,6 +403,92 @@
     toCat.items.splice(ti,0,moved);
   }
 
+  // ---------- 觸控（手機／平板）拖拉：Pointer Events ----------
+  // 滑鼠仍走上面的 HTML5 drag；觸控與手寫筆因瀏覽器不支援 HTML5 drag，改用這裡
+  let tDrag = null; // {type, catId, itemId, el, pid, y, raf, target}
+  function touchResolve(x, y){
+    const under = document.elementFromPoint(x, y);
+    if(!under) return null;
+    if(tDrag.type==="item"){
+      const li = under.closest("li.item");
+      if(li && li.dataset.itemId !== tDrag.itemId){
+        const r = li.getBoundingClientRect();
+        return {el:li, before: y < r.top + r.height/2, catId:li.dataset.catId, itemId:li.dataset.itemId};
+      }
+      if(li) return null;
+      const c = under.closest(".category");
+      if(c) return {el:c, mark:false, catId:c.dataset.catId, itemId:null, before:false};
+    }else{
+      const c = under.closest(".category");
+      if(c && c.dataset.catId !== tDrag.catId){
+        const r = c.getBoundingClientRect();
+        return {el:c, before: y < r.top + r.height/2, catId:c.dataset.catId};
+      }
+    }
+    return null;
+  }
+  function touchUpdate(x, y){
+    const t = touchResolve(x, y);
+    clearDropMarkers();
+    tDrag.target = t;
+    if(t && t.mark!==false) t.el.classList.add(t.before ? "drop-before" : "drop-after");
+    else if(t) t.el.classList.add("drop-after"); // 放到分類最後：標示該分類下緣
+  }
+  function touchScrollLoop(){
+    if(!tDrag) return;
+    const margin = 90, speed = 14;
+    const bottomEdge = window.innerHeight - 80; // 避開底部固定列
+    if(tDrag.y < margin) window.scrollBy(0, -speed);
+    else if(tDrag.y > bottomEdge) window.scrollBy(0, speed);
+    else { tDrag.raf = requestAnimationFrame(touchScrollLoop); return; }
+    touchUpdate(tDrag.x, tDrag.y);
+    tDrag.raf = requestAnimationFrame(touchScrollLoop);
+  }
+  function touchEnd(commit){
+    if(!tDrag) return;
+    const d = tDrag; tDrag = null;
+    cancelAnimationFrame(d.raf);
+    d.el.classList.remove("dragging");
+    clearDropMarkers();
+    document.removeEventListener("pointermove", onTouchMove);
+    document.removeEventListener("pointerup", onTouchUp);
+    document.removeEventListener("pointercancel", onTouchCancel);
+    if(commit && d.target){
+      snapshot();
+      if(d.type==="cat") moveCategory(d.catId, d.target.catId, d.target.before);
+      else moveItem(d.catId, d.itemId, d.target.catId, d.target.itemId, d.target.before);
+      save(true); render();
+    }
+  }
+  function onTouchMove(e){
+    if(!tDrag || e.pointerId!==tDrag.pid) return;
+    e.preventDefault();
+    tDrag.x = e.clientX; tDrag.y = e.clientY;
+    touchUpdate(e.clientX, e.clientY);
+  }
+  function onTouchUp(e){ if(tDrag && e.pointerId===tDrag.pid) touchEnd(true); }
+  function onTouchCancel(e){ if(tDrag && e.pointerId===tDrag.pid) touchEnd(false); }
+  document.addEventListener("pointerdown", e=>{
+    if(e.pointerType==="mouse" || tDrag) return;
+    const h = e.target.closest && e.target.closest(".drag-handle");
+    if(!h) return;
+    const isItem = h.classList.contains("item-drag");
+    const el = h.closest(isItem ? "li.item" : ".category");
+    if(!el) return;
+    e.preventDefault();
+    tDrag = {
+      type: isItem ? "item" : "cat",
+      catId: isItem ? el.dataset.catId : el.dataset.catId,
+      itemId: isItem ? el.dataset.itemId : null,
+      el, pid:e.pointerId, x:e.clientX, y:e.clientY, target:null
+    };
+    el.classList.add("dragging");
+    document.addEventListener("pointermove", onTouchMove, {passive:false});
+    document.addEventListener("pointerup", onTouchUp);
+    document.addEventListener("pointercancel", onTouchCancel);
+    tDrag.raf = requestAnimationFrame(touchScrollLoop);
+  });
+
   function renderCategories(){
     const box = $("#categories");
     box.innerHTML = "";
@@ -412,6 +502,7 @@
     trip.categories.forEach(cat=>{
       const catEl = document.createElement("div");
       catEl.className = "category" + (cat.disabled ? " disabled" : "");
+      catEl.dataset.catId = cat.id;
 
       // 標題列
       const head = document.createElement("div");
@@ -482,6 +573,7 @@
         const effDisabled = cat.disabled || item.disabled; // 分類停用時，項目也視為停用
         const li = document.createElement("li");
         li.className = "item" + (item.checked?" checked":"") + (effDisabled?" disabled":"");
+        li.dataset.itemId = item.id; li.dataset.catId = cat.id;
         li.innerHTML =
           `<span class="drag-handle item-drag" title="拖拉調整順序">⠿</span>
            <span class="chk ${item.checked?'on':''}">${item.checked?'✔':''}</span>

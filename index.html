@@ -2,7 +2,15 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#c9733d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="行李清單">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>行李清單檢查表</title>
 <style>
   :root{
@@ -147,7 +155,7 @@
   /* 底部固定列 */
   .footbar{
     position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.95);
-    backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:10px 16px;z-index:40;
+    backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:40;
   }
   .footbar .wrap{display:flex;gap:10px;align-items:center;justify-content:space-between}
   .save-status{font-size:.78rem;color:var(--muted)}
@@ -888,6 +896,11 @@
   render();
   refreshUndoButtons();
   showStorageNotice();
+
+  // 註冊 Service Worker（離線可用）。file:// 或不支援的瀏覽器會略過
+  if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+    window.addEventListener("load", ()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); });
+  }
 
   // 要求瀏覽器把資料標記為「持久」，降低被系統自動清除的機會（不支援的瀏覽器會略過）
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}

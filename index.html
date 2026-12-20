@@ -127,6 +127,20 @@
   .drag-handle:active{cursor:grabbing}
   .cat-head .drag-handle{font-size:1.1rem}
   .dragging{opacity:.4}
+
+  /* 拖分類（觸控）：B 預留空位 + E 頂端提示條 */
+  .drop-slot{
+    height:56px;margin-bottom:16px;border:3px dashed var(--accent);border-radius:var(--radius);
+    background:rgba(192,122,75,.12);display:flex;align-items:center;justify-content:center;
+    color:var(--accent);font-weight:700;font-size:.95rem;
+  }
+  .category.cat-ghost{height:0;margin:0;border:0;box-shadow:none;opacity:0;pointer-events:none}
+  #dragBar{
+    position:fixed;left:0;right:0;top:0;z-index:60;background:var(--accent);color:#fff;
+    padding:calc(10px + env(safe-area-inset-top)) 14px 10px;font-size:.95rem;font-weight:700;line-height:1.4;
+    box-shadow:0 4px 14px rgba(0,0,0,.18);pointer-events:none;
+  }
+  #dragBar b{background:#fff;color:var(--accent);padding:0 7px;border-radius:8px;margin:0 2px;font-weight:800}
   /* 拖分類時：全部收合成只剩標題列，方便在手機小螢幕上交換位置 */
   #categories.cat-dragging .items,
   #categories.cat-dragging .add-item-row{display:none}
@@ -178,6 +192,7 @@
 </header>
 
 <div class="wrap">
+  <div id="dragBar" style="display:none"></div>
   <div id="storageNotice" style="display:none;background:#fff4e5;border:1px solid #f0b36a;color:#7a4a00;border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:.85rem;line-height:1.5"></div>
   <!-- 清單切換工具列 -->
   <div class="toolbar">
@@ -478,12 +493,51 @@
     }
     return null;
   }
+  function esc(t){ return String(t).replace(/[&<>]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+  function nameOfCat(el){ const t=el&&el.querySelector(".cat-title"); return t?t.textContent:""; }
+  function nameOfItem(el){ const t=el&&el.querySelector(".item-name"); return t?t.textContent:""; }
+  function showBar(html){ const bar=$("#dragBar"); bar.innerHTML=html; bar.style.display="block"; }
+  function hideBar(){ $("#dragBar").style.display="none"; }
+  // 預留空位目前是否等於「原位」（沒有移動）
+  function slotAtOrigin(){
+    const sl=tDrag.slot, el=tDrag.el;
+    return sl.nextElementSibling===el || sl.previousElementSibling===el;
+  }
+  function updateBar(){
+    const d=tDrag;
+    if(d.type==="cat"){
+      const me = "<b>"+esc(nameOfCat(d.el))+"</b>";
+      if(slotAtOrigin()){ showBar("移動 "+me+" → 維持原位置"); return; }
+      let prev=d.slot.previousElementSibling; if(prev===d.el) prev=prev.previousElementSibling;
+      let next=d.slot.nextElementSibling; if(next===d.el) next=next.nextElementSibling;
+      if(prev && prev.classList.contains("category")) showBar("移動 "+me+" → 放在 <b>"+esc(nameOfCat(prev))+"</b> 之後");
+      else if(next && next.classList.contains("category")) showBar("移動 "+me+" → 放在最上面（<b>"+esc(nameOfCat(next))+"</b> 之前）");
+      else showBar("移動 "+me);
+    }else{
+      const me = "<b>"+esc(nameOfItem(d.el))+"</b>", t=d.target;
+      if(!t) showBar("移動 "+me+" → 維持原位置");
+      else if(t.itemId) showBar("移動 "+me+" → 放在 <b>"+esc(nameOfItem(t.el))+"</b> "+(t.before?"之前":"之後"));
+      else showBar("移動 "+me+" → 放到 <b>"+esc(nameOfCat(t.el))+"</b> 最後面");
+    }
+  }
   function touchUpdate(x, y){
+    if(tDrag.type==="cat"){
+      const u = document.elementFromPoint(x, y);
+      if(u && u.closest(".drop-slot")){ updateBar(); return; } // 手指在空位上：保持不動，避免來回跳
+      const t = touchResolve(x, y);
+      if(t){
+        if(t.before) t.el.before(tDrag.slot); else t.el.after(tDrag.slot);
+        tDrag.target = t;
+      }
+      updateBar();
+      return;
+    }
     const t = touchResolve(x, y);
     clearDropMarkers();
     tDrag.target = t;
     if(t && t.mark!==false) t.el.classList.add(t.before ? "drop-before" : "drop-after");
     else if(t) t.el.classList.add("drop-after"); // 放到分類最後：標示該分類下緣
+    updateBar();
   }
   function touchScrollLoop(){
     if(!tDrag) return;
@@ -500,25 +554,32 @@
     if(!tDrag) return;
     const d = tDrag; tDrag = null;
     cancelAnimationFrame(d.raf);
-    d.el.classList.remove("dragging");
+    d.el.classList.remove("dragging","cat-ghost");
     $("#categories").classList.remove("cat-dragging");
     clearDropMarkers();
+    hideBar();
+    let changed = !!(commit && d.target);
+    if(d.type==="cat" && d.slot){
+      // 預留空位若仍緊鄰原位，就視為沒有移動
+      if(d.slot.nextElementSibling===d.el || d.slot.previousElementSibling===d.el) changed = false;
+      d.slot.remove();
+    }
     document.removeEventListener("pointermove", onTouchMove);
     document.removeEventListener("pointerup", onTouchUp);
     document.removeEventListener("pointercancel", onTouchCancel);
-    if(commit && d.target){
+    if(changed){
       snapshot();
       if(d.type==="cat") moveCategory(d.catId, d.target.catId, d.target.before);
       else moveItem(d.catId, d.itemId, d.target.catId, d.target.itemId, d.target.before);
       save(true); render();
     }
     // 分類拖拉：收合→展開後頁面高度改變，把剛移動的分類捲回手指放開的位置，
-    // 讓使用者馬上看到結果（取消時則回到拖之前的位置）
+    // 讓使用者馬上看到結果（取消／沒移動時則回到拖之前的位置）
     if(d.type==="cat"){
       const head = document.querySelector('.category[data-cat-id="'+d.catId+'"] .cat-head');
       if(head){
         const hr = head.getBoundingClientRect();
-        const wantTop = (commit && d.target) ? d.y - hr.height/2 : d.headTop;
+        const wantTop = changed ? d.y - hr.height/2 : d.headTop;
         window.scrollBy(0, hr.top - wantTop);
       }
     }
@@ -550,10 +611,17 @@
       tDrag.headTop = el.querySelector(".cat-head").getBoundingClientRect().top; // 收合前的位置
       const box = $("#categories");
       box.classList.add("cat-dragging");
-      // 收合後版面變矮，捲動讓被拖的標題仍在手指下方
-      const hr = el.getBoundingClientRect();
-      window.scrollBy(0, hr.top - e.clientY + hr.height/2);
+      // 原分類縮成 0 高度，原位換成「預留空位」，版面不會突然跳動
+      const slot = document.createElement("div");
+      slot.className = "drop-slot";
+      slot.textContent = "「"+nameOfCat(el)+"」放這裡";
+      el.before(slot); el.classList.add("cat-ghost");
+      tDrag.slot = slot;
+      // 收合後版面變矮，捲動讓空位仍在手指下方
+      const sr = slot.getBoundingClientRect();
+      window.scrollBy(0, sr.top - e.clientY + sr.height/2);
     }
+    updateBar();
     document.addEventListener("pointermove", onTouchMove, {passive:false});
     document.addEventListener("pointerup", onTouchUp);
     document.addEventListener("pointercancel", onTouchCancel);

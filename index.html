@@ -113,7 +113,7 @@
 
   /* 拖拉 */
   .drag-handle{
-    cursor:grab;color:#c3bcae;font-size:1rem;line-height:1;padding:0 2px;user-select:none;
+    cursor:grab;color:#c3bcae;font-size:1rem;line-height:1;padding:0 2px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
     flex-shrink:0;touch-action:none;
   }
   .drag-handle:active{cursor:grabbing}
@@ -439,10 +439,11 @@
   }
   function touchScrollLoop(){
     if(!tDrag) return;
-    const margin = 90, speed = 14;
+    const margin = 90;
     const bottomEdge = window.innerHeight - 80; // 避開底部固定列
-    if(tDrag.y < margin) window.scrollBy(0, -speed);
-    else if(tDrag.y > bottomEdge) window.scrollBy(0, speed);
+    // 越靠近邊緣捲越快（3～10 px/frame），方便控制
+    if(tDrag.y < margin) window.scrollBy(0, -(3 + 7*Math.min(1,(margin-tDrag.y)/margin)));
+    else if(tDrag.y > bottomEdge) window.scrollBy(0, 3 + 7*Math.min(1,(tDrag.y-bottomEdge)/80));
     else { tDrag.raf = requestAnimationFrame(touchScrollLoop); return; }
     touchUpdate(tDrag.x, tDrag.y);
     tDrag.raf = requestAnimationFrame(touchScrollLoop);

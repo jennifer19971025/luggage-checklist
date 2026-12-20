@@ -170,6 +170,7 @@
 </header>
 
 <div class="wrap">
+  <div id="storageNotice" style="display:none;background:#fff4e5;border:1px solid #f0b36a;color:#7a4a00;border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:.85rem;line-height:1.5"></div>
   <!-- 清單切換工具列 -->
   <div class="toolbar">
     <select class="trip" id="tripSelect" title="切換清單"></select>
@@ -297,12 +298,41 @@
   }
   function it(name){ return { id:uid(), name, checked:false, disabled:false }; }
 
+  let loadInfo = "default"; // "saved"=讀到先前資料；"default"=找不到（首次或被清除）；"corrupt"=資料壞掉
   function load(){
+    let raw = null;
     try{
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if(raw){ const d = JSON.parse(raw); if(d && d.trips && d.trips.length) return d; }
-    }catch(e){}
+      raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        const d = JSON.parse(raw);
+        if(d && d.trips && d.trips.length){ loadInfo = "saved"; return d; }
+      }
+    }catch(e){
+      // 資料格式壞掉：先把原文另存，避免被預設值覆蓋後永遠找不回
+      loadInfo = "corrupt";
+      try{ if(raw) localStorage.setItem(STORAGE_KEY+"_corrupt_backup", raw); }catch(_){}
+    }
     return defaultData();
+  }
+
+  // 檢查此瀏覽器能不能真的存資料（無痕模式、部分 App 內建瀏覽器會失敗）
+  function storageWorks(){
+    try{
+      const k = STORAGE_KEY+"_probe";
+      localStorage.setItem(k,"1"); const ok = localStorage.getItem(k)==="1"; localStorage.removeItem(k);
+      return ok;
+    }catch(e){ return false; }
+  }
+
+  function showStorageNotice(){
+    const box = $("#storageNotice");
+    let msg = "";
+    if(!storageWorks()){
+      msg = "⚠️ 這個瀏覽器目前無法儲存資料（可能是「無痕模式」或 App 內建瀏覽器）。你的修改在關閉或重整後會消失。請改用 Safari 一般分頁開啟；或用「備份／還原」把清單存起來。";
+    }else if(loadInfo==="corrupt"){
+      msg = "⚠️ 先前儲存的資料讀取失敗，已改顯示預設清單。原始資料已另存備份，請先不要亂改，並聯絡維護者協助找回。";
+    }
+    if(msg){ box.textContent = msg; box.style.display = "block"; }
   }
 
   function save(showFlash){
@@ -846,6 +876,19 @@
   fixCurrent();
   render();
   refreshUndoButtons();
+  showStorageNotice();
+
+  // 要求瀏覽器把資料標記為「持久」，降低被系統自動清除的機會（不支援的瀏覽器會略過）
+  try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+
+  // 離開 / 重整 / 切到背景前：先讓正在編輯的文字送出（觸發 blur 存檔），再存一次
+  function flushNow(){
+    const a = document.activeElement;
+    if(a && a.isContentEditable) a.blur();
+    save(false);
+  }
+  document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden") flushNow(); });
+  window.addEventListener("pagehide", flushNow);
 })();
 </script>
 </body>
